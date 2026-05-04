@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>会议室使用情况看板</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-left">
+                <h1>会议室使用情况看板</h1>
+                <div class="nav-tabs">
+                    <button class="nav-tab active" data-tab="board">看板</button>
+                    <button class="nav-tab" data-tab="stats">统计</button>
+                </div>
+            </div>
+            <div class="header-center">
+                <div class="date-info">
+                    <span id="current-date"></span>
+                    <span id="current-time"></span>
+                </div>
+                <div class="header-buttons">
+                    <button id="btn-notification" class="btn-notification" title="开启通知提醒">
+                        <span class="notification-icon">🔔</span>
+                    </button>
+                    <button id="btn-refresh" class="btn-refresh">
+                        <span class="refresh-icon">↻</span>
+                        刷新数据
+                    </button>
+                </div>
+            </div>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color available"></div>
+                    <span>空闲</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color booked"></div>
+                    <span>已预订</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color current"></div>
+                    <span>当前</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color reminding"></div>
+                    <span>即将开始</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <!-- 看板视图 -->
+            <div id="board-view" class="view active">
+                <div class="timeline-container">
+                    <div class="timeline-header" id="timeline-header">
+                        <!-- 时间轴标题将通过JS生成 -->
+                    </div>
+                    <div class="rooms-container" id="rooms-container">
+                        <!-- 会议室行将通过JS生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 统计视图 -->
+            <div id="stats-view" class="view">
+                <div class="stats-container">
+                    <div class="stats-controls">
+                        <div class="date-range-selector">
+                            <label>统计范围：</label>
+                            <select id="stats-range">
+                                <option value="month">本月</option>
+                                <option value="quarter">本季度</option>
+                                <option value="year">本年</option>
+                                <option value="custom">自定义</option>
+                            </select>
+                            <div id="custom-date-inputs" class="hidden">
+                                <input type="date" id="stats-start-date">
+                                <span>至</span>
+                                <input type="date" id="stats-end-date">
+                            </div>
+                            <button id="btn-load-stats" class="btn-refresh">加载统计</button>
+                        </div>
+                    </div>
+
+                    <div class="stats-summary">
+                        <div class="stat-card">
+                            <div class="stat-icon">📊</div>
+                            <div class="stat-info">
+                                <div class="stat-value" id="stat-total-bookings">0</div>
+                                <div class="stat-label">总预订数</div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon">🏢</div>
+                            <div class="stat-info">
+                                <div class="stat-value" id="stat-total-rooms">0</div>
+                                <div class="stat-label">会议室数量</div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon">🏆</div>
+                            <div class="stat-info">
+                                <div class="stat-value" id="stat-most-used-room">-</div>
+                                <div class="stat-label">最常用会议室</div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon">⏰</div>
+                            <div class="stat-info">
+                                <div class="stat-value" id="stat-most-popular-slot">-</div>
+                                <div class="stat-label">最热门时段</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stats-details">
+                        <div class="stats-section">
+                            <h3>会议室使用率排名</h3>
+                            <div class="stats-table-container">
+                                <table class="stats-table" id="room-stats-table">
+                                    <thead>
+                                        <tr>
+                                            <th>排名</th>
+                                            <th>会议室</th>
+                                            <th>容量</th>
+                                            <th>预订次数</th>
+                                            <th>预订时长</th>
+                                            <th>使用率</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <!-- 动态生成 -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="stats-section">
+                            <h3>时段热度分布</h3>
+                            <div class="time-slot-heatmap" id="time-slot-heatmap">
+                                <!-- 动态生成热力图 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            <p>点击空闲时段预订会议室 | 数据每5秒自动刷新 | 🔔点击铃铛开启浏览器通知提醒</p>
+        </footer>
+    </div>
+
+    <!-- 预订对话框 -->
+    <div id="booking-modal" class="modal">
+        <div class="modal-content">
+            <h2>预订会议室</h2>
+            <form id="booking-form">
+                <div class="form-group">
+                    <label>会议室</label>
+                    <input type="text" id="modal-room-name" readonly>
+                    <input type="hidden" id="modal-room-id">
+                </div>
+                <div class="form-group">
+                    <label>日期</label>
+                    <input type="text" id="modal-date" readonly>
+                </div>
+                <div class="form-group">
+                    <label>时间</label>
+                    <div class="time-range">
+                        <input type="text" id="modal-start-time" readonly>
+                        <span>至</span>
+                        <select id="modal-end-time">
+                            <!-- 选项通过JS生成 -->
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>重复预订</label>
+                    <div class="recurring-options">
+                        <label class="radio-label">
+                            <input type="radio" name="recurring" value="none" checked>
+                            <span>仅本次</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="recurring" value="weekly">
+                            <span>每周重复</span>
+                        </label>
+                    </div>
+                    <div id="recurring-weeks-container" class="hidden">
+                        <label>重复周数：</label>
+                        <select id="modal-recurring-weeks">
+                            <option value="2">连续2周</option>
+                            <option value="3">连续3周</option>
+                            <option value="4" selected>连续4周</option>
+                        </select>
+                        <div class="recurring-preview" id="recurring-preview">
+                            <!-- 显示重复预订的日期预览 -->
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>预订人 *</label>
+                    <input type="text" id="modal-booker-name" required placeholder="请输入您的姓名">
+                </div>
+                <div class="form-group">
+                    <label>用途</label>
+                    <textarea id="modal-purpose" rows="2" placeholder="请输入预订用途（选填）"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn-cancel" id="btn-cancel">取消</button>
+                    <button type="submit" class="btn-confirm">确认预订</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 提示消息 -->
+    <div id="toast" class="toast"></div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
